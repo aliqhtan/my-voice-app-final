@@ -3,7 +3,7 @@ import { Bot, Send, Volume2, Loader, Mic, ChevronDown } from 'lucide-react';
 
 // --- قائمة الأصوات المتاحة مع أسماء وصفية ---
 const availableVoices = [
-  { id: 'Iapetus', name: 'صوت قرآني (واضح ومهيب)' },
+  { id: 'Iapetus', name: 'صوت مهيب (واضح)' },
   { id: 'Gacrux', name: 'الراوي الوثائقي (ناضج)' },
   { id: 'Algenib', name: 'صوت عميق (رخيم)' },
   { id: 'Schedar', name: 'الراوي الهادئ (متزن)' },
@@ -16,7 +16,7 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [audioUrl, setAudioUrl] = useState('');
   const [error, setError] = useState('');
-  const [selectedVoice, setSelectedVoice] = useState(availableVoices[0].id); // Default to the Quranic voice
+  const [selectedVoice, setSelectedVoice] = useState(availableVoices[0].id); // الصوت الافتراضي
 
   // --- دالة لتحويل بيانات الصوت الخام إلى ملف WAV قابل للتشغيل ---
   const pcmToWav = (pcmData, sampleRate) => {
@@ -57,7 +57,7 @@ export default function App() {
   };
 
 
-  // --- دالة استدعاء Gemini API لإنشاء الصوت ---
+  // --- طلب الصوت من الخادم (api/tts.js) ---
   const handleGenerateSpeech = async () => {
     if (!text.trim()) {
       setError('يرجى كتابة نص أولاً.');
@@ -67,64 +67,25 @@ export default function App() {
     setError('');
     setAudioUrl('');
 
-    let instructionPrompt;
-
-    if (selectedVoice === 'Iapetus') {
-        instructionPrompt = `تحدث بهذا النص بصوت فخم وواضح، وبنبرة هادئة ومهيبة. استخدم وقفات طبيعية للتنفس والتأكيد لجعل الكلام واقعياً ومؤثراً، لكن بدون تجويد أو ترتيل. اقرأ فقط النص التالي: ${text}`;
-    } else {
-        instructionPrompt = `تصرف كمعلق صوتي محترف وموهوب. مهمتك هي أن تبث الحياة في النص التالي. لا تقرأه فحسب، بل اروِه. استخدم نبرة صوت طبيعية ودافئة، مع وقفات محسوبة للتنفس والتأكيد. غيّر في سرعة كلامك ونبرتك بمهارة لتجسيد المشاعر في النص. تحدث بلغة عربية فصيحة وواضحة. النص هو: ${text}`;
-    }
-    
-    // **تم الإصلاح هنا**
-    // يقرأ المفتاح السري من إعدادات Vercel أو يستخدم قيمة فارغة في بيئة المعاينة.
-    const apiKey = (typeof process !== 'undefined' && process.env.REACT_APP_GEMINI_API_KEY) || "";
-
-    const payload = {
-        contents: [{
-            parts: [{ text: instructionPrompt }]
-        }],
-        generationConfig: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-                voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: selectedVoice }
-                }
-            }
-        },
-        model: "gemini-2.5-flash-preview-tts"
-    };
-
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
-
     try {
-        const response = await fetch(apiUrl, {
+        const response = await fetch('/api/tts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify({ text, voice: selectedVoice })
         });
 
-        if (!response.ok) {
-            throw new Error(`API call failed with status: ${response.status}`);
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.data) {
+            throw new Error(result.error || `تعذر الوصول إلى الخادم (${response.status}).`);
         }
 
-        const result = await response.json();
-        const part = result?.candidates?.[0]?.content?.parts?.[0];
-        const audioData = part?.inlineData?.data;
-        const mimeType = part?.inlineData?.mimeType;
-
-        if (audioData && mimeType && mimeType.startsWith("audio/")) {
-            const sampleRateMatch = mimeType.match(/rate=(\d+)/);
-            const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1], 10) : 24000;
-            const pcmData = base64ToArrayBuffer(audioData);
-            const wavUrl = pcmToWav(pcmData, sampleRate);
-            setAudioUrl(wavUrl);
-        } else {
-            throw new Error("لم يتم العثور على بيانات صوتية في الاستجابة.");
-        }
+        const sampleRateMatch = result.mimeType.match(/rate=(\d+)/);
+        const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1], 10) : 24000;
+        setAudioUrl(pcmToWav(base64ToArrayBuffer(result.data), sampleRate));
 
     } catch (e) {
       console.error("Error generating speech:", e);
-      setError('حدث خطأ أثناء إنشاء الصوت. يرجى المحاولة مرة أخرى.');
+      setError(`حدث خطأ أثناء إنشاء الصوت. ${e.message}`);
     } finally {
       setIsLoading(false);
     }
@@ -158,7 +119,7 @@ export default function App() {
             <select
               value={selectedVoice}
               onChange={(e) => setSelectedVoice(e.target.value)}
-              className="w-full appearance-none bg-gray-700 text-white font-bold py-4 px-4 pr-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full appearance-none bg-gray-700 text-white font-bold py-4 px-4 pl-10 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               {availableVoices.map(voice => (
                 <option key={voice.id} value={voice.id}>

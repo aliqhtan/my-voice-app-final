@@ -1,3 +1,18 @@
-# my-voice-app-final
+# المعلق الصوتي الذكي
 
-[Edit in StackBlitz next generation editor ⚡️](https://stackblitz.com/~/github.com/aliqhtan/my-voice-app-final)
+تحويل النص العربي إلى تعليق صوتي باستخدام Gemini.
+
+## التشغيل على الحاسوب
+
+1. ثبّت [Node.js](https://nodejs.org) (الإصدار 18 أو أحدث).
+2. انسخ `.env.example` إلى `.env.local` وضع مفتاح Gemini بعد علامة `=`.
+3. `npm install`
+4. `npm start` ثم افتح http://localhost:3000
+
+## النشر على Vercel
+
+أضف المتغير `GEMINI_API_KEY` في إعدادات المشروع، واحذف المتغير القديم
+`REACT_APP_GEMINI_API_KEY`. إن كان الموقع قد نُشر بالمفتاح القديم فأنشئ مفتاحاً
+جديداً وألغِ القديم، لأنه كان ظاهراً في المتصفح.
+
+رابط `/api/tts` متاح لكل من يعرف عنوان الموقع، فيستهلك من حصة المفتاح.
